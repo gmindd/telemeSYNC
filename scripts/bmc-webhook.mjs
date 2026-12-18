@@ -86,6 +86,12 @@ export function publicName(d) {
   return name.slice(0, 40);
 }
 
+/** Instagram profile of a supporter who signed with a handle ("@alvesnaroda"); "" for any other name. */
+export function instagramUrl(name) {
+  const handle = /^@([a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?)$/i.exec(String(name ?? '').trim())?.[1];
+  return handle ? `https://www.instagram.com/${handle}/` : '';
+}
+
 /** The message, only when the supporter left it public (note_hidden is "true" when hidden). */
 export function publicNote(d) {
   if (d.note_hidden === true || d.note_hidden === 'true') return '';
@@ -110,12 +116,14 @@ const day = (date) => String(date ?? '').slice(0, 10);
 /**
  * Every supporter, newest first: manual entries + received ones. A support added by hand and also
  * delivered by the webhook is listed once (the hand-added entry wins): same name on the same day, or
- * exactly the same time (the hand entry copies it). Also used by the stats collector to count them.
+ * exactly the same time (the hand entry copies it). A name that is a handle ("@name") links to its
+ * Instagram profile, unless the hand-added entry has its own link. Also used by the stats collector to count them.
  */
 export function supporterList(manualFile, stored) {
   const manual = (Array.isArray(manualFile?.supporters) ? manualFile.supporters : []).map((s) => {
     const entry = { name: String(s.name ?? '').slice(0, 40), coffees: Number(s.coffees) || 1, date: s.date ?? null };
     if (typeof s.url === 'string' && /^https:\/\/[^\s"<>]{1,200}$/.test(s.url)) entry.url = s.url;
+    else if (instagramUrl(entry.name)) entry.url = instagramUrl(entry.name);
     if (typeof s.message === 'string' && s.message.trim()) entry.message = s.message.trim().slice(0, 160);
     return entry;
   });
@@ -124,6 +132,7 @@ export function supporterList(manualFile, stored) {
     .filter((s) => !manual.some((m) => (m.name && m.name === s.name && day(m.date) === day(s.date)) || sameTime(m.date, s.date)))
     .map((s) => {
       const entry = { name: String(s.name ?? '').slice(0, 40), coffees: Number(s.coffees) || 1, date: s.date ?? null };
+      if (instagramUrl(entry.name)) entry.url = instagramUrl(entry.name);
       if (s.message) entry.message = String(s.message).slice(0, 160);
       return entry;
     });
